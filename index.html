@@ -1,0 +1,1084 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SF Ed Cloud Report Checker</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 14px;
+      color: #1a1a1a;
+      background: #f5f5f5;
+      padding: 24px 16px 48px;
+    }
+
+    h1 {
+      font-size: 20px;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .subtitle {
+      color: #666;
+      margin-bottom: 24px;
+      font-size: 13px;
+    }
+
+    .card {
+      background: #fff;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      padding: 20px;
+      margin-bottom: 16px;
+      max-width: 760px;
+    }
+
+    .card h2 {
+      font-size: 14px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #555;
+      margin-bottom: 14px;
+    }
+
+    /* File inputs */
+    .file-row {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .file-block {
+      flex: 1;
+      min-width: 240px;
+    }
+
+    .file-block label {
+      display: block;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+
+    .file-block input[type="file"] {
+      display: block;
+      width: 100%;
+      padding: 8px;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      background: #fafafa;
+      cursor: pointer;
+    }
+
+    .file-block input[type="file"]:focus {
+      outline: 2px solid #2563eb;
+      outline-offset: 1px;
+    }
+
+    .file-status {
+      margin-top: 5px;
+      font-size: 12px;
+      min-height: 16px;
+    }
+
+    .file-status.ok { color: #16a34a; }
+    .file-status.err { color: #dc2626; }
+
+    /* Column config */
+    .col-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+      gap: 12px;
+    }
+
+    .col-field label {
+      display: block;
+      font-weight: 500;
+      margin-bottom: 4px;
+      font-size: 13px;
+    }
+
+    .col-field .hint {
+      font-size: 11px;
+      color: #888;
+      margin-bottom: 4px;
+    }
+
+    .col-field input[type="text"] {
+      width: 72px;
+      padding: 6px 10px;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      font-size: 14px;
+      text-transform: uppercase;
+    }
+
+    .col-field input[type="text"]:focus {
+      outline: 2px solid #2563eb;
+      outline-offset: 1px;
+    }
+
+    /* Go button */
+    #goBtn {
+      display: block;
+      margin: 20px auto 0;
+      padding: 10px 48px;
+      font-size: 15px;
+      font-weight: 700;
+      background: #2563eb;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      letter-spacing: 0.05em;
+    }
+
+    #goBtn:disabled {
+      background: #93c5fd;
+      cursor: not-allowed;
+    }
+
+    #goBtn:not(:disabled):hover {
+      background: #1d4ed8;
+    }
+
+    /* Progress */
+    #progressArea {
+      display: none;
+      text-align: center;
+      padding: 12px;
+      color: #555;
+      font-style: italic;
+    }
+
+    /* Summary banner */
+    #summaryCard {
+      display: none;
+    }
+
+    .summary-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .stat-box {
+      flex: 1;
+      min-width: 130px;
+      background: #f0f4ff;
+      border: 1px solid #c7d7fb;
+      border-radius: 8px;
+      padding: 12px 14px;
+      text-align: center;
+    }
+
+    .stat-box.warn {
+      background: #fff7ed;
+      border-color: #fed7aa;
+    }
+
+    .stat-box .stat-label {
+      font-size: 11px;
+      color: #555;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 6px;
+    }
+
+    .stat-box .stat-value {
+      font-size: 22px;
+      font-weight: 700;
+      color: #1e3a8a;
+    }
+
+    .stat-box.warn .stat-value {
+      color: #c2410c;
+    }
+
+    /* Result sections */
+    .result-section {
+      display: none;
+    }
+
+    .result-section h2 {
+      font-size: 15px;
+      font-weight: 700;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .all-matched {
+      color: #16a34a;
+      font-weight: 600;
+      font-size: 14px;
+    }
+
+    /* Tables */
+    .table-wrapper {
+      overflow-x: auto;
+      border: 1px solid #ddd;
+      border-radius: 6px;
+      margin-bottom: 10px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    thead th {
+      background: #f3f4f6;
+      text-align: left;
+      padding: 7px 10px;
+      font-weight: 600;
+      border-bottom: 1px solid #ddd;
+      white-space: nowrap;
+    }
+
+    tbody tr:nth-child(even) { background: #f9fafb; }
+
+    tbody td {
+      padding: 6px 10px;
+      border-bottom: 1px solid #eee;
+      white-space: nowrap;
+      max-width: 280px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Pagination */
+    .pagination {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 6px;
+      font-size: 13px;
+      flex-wrap: wrap;
+    }
+
+    .pagination button {
+      padding: 4px 10px;
+      border: 1px solid #ccc;
+      border-radius: 5px;
+      background: #fff;
+      cursor: pointer;
+    }
+
+    .pagination button:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .pagination button:not(:disabled):hover {
+      background: #f0f4ff;
+    }
+
+    /* Download button */
+    .dl-btn {
+      padding: 5px 14px;
+      border: 1px solid #2563eb;
+      border-radius: 6px;
+      background: #fff;
+      color: #2563eb;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .dl-btn:hover { background: #eff6ff; }
+
+    /* Random IDs */
+    #randomSection {
+      display: none;
+    }
+
+    #randomSection h2 {
+      font-size: 15px;
+      font-weight: 700;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    #resampleBtn {
+      padding: 5px 14px;
+      border: 1px solid #059669;
+      border-radius: 6px;
+      background: #fff;
+      color: #059669;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    #resampleBtn:hover { background: #ecfdf5; }
+
+    #randomIds {
+      width: 100%;
+      height: 180px;
+      padding: 10px;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      font-family: monospace;
+      font-size: 13px;
+      resize: vertical;
+      background: #fafafa;
+    }
+
+    /* Error / info messages */
+    .inline-err {
+      color: #dc2626;
+      font-size: 12px;
+      margin-top: 4px;
+    }
+
+    /* Divider */
+    hr {
+      border: none;
+      border-top: 1px solid #e5e7eb;
+      margin: 4px 0 16px;
+    }
+  </style>
+</head>
+<body>
+
+<h1>SF Ed Cloud Report Checker</h1>
+<p class="subtitle">Reconcile Salesforce and Tableau CSV exports — no Excel required.</p>
+
+<!-- ── Upload ── -->
+<div class="card">
+  <h2>1 · Upload Files</h2>
+  <div class="file-row">
+    <div class="file-block">
+      <label for="sfFile">Salesforce Export (CSV)</label>
+      <input type="file" id="sfFile" accept=".csv" />
+      <div class="file-status" id="sfFileStatus"></div>
+    </div>
+    <div class="file-block">
+      <label for="tbFile">Tableau Export (CSV)</label>
+      <input type="file" id="tbFile" accept=".csv" />
+      <div class="file-status" id="tbFileStatus"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Column config ── -->
+<div class="card">
+  <h2>2 · Column Letters</h2>
+  <div class="col-grid">
+
+    <div class="col-field">
+      <label for="sfMatchCol">SF — Match ID Column</label>
+      <div class="hint">8-digit reconciliation ID</div>
+      <input type="text" id="sfMatchCol" maxlength="3" placeholder="A" />
+    </div>
+
+    <div class="col-field">
+      <label for="sfLastCol">SF — Last Name Column</label>
+      <div class="hint">&nbsp;</div>
+      <input type="text" id="sfLastCol" maxlength="3" placeholder="B" />
+    </div>
+
+    <div class="col-field">
+      <label for="sfExportCol">SF — Export ID Column</label>
+      <div class="hint">Contact ID for sampling</div>
+      <input type="text" id="sfExportCol" maxlength="3" placeholder="C" />
+    </div>
+
+    <div class="col-field">
+      <label for="tbMatchCol">TB — Match ID Column</label>
+      <div class="hint">8-digit reconciliation ID</div>
+      <input type="text" id="tbMatchCol" maxlength="3" placeholder="A" />
+    </div>
+
+    <div class="col-field">
+      <label for="tbLastCol">TB — Last Name Column</label>
+      <div class="hint">&nbsp;</div>
+      <input type="text" id="tbLastCol" maxlength="3" placeholder="B" />
+    </div>
+
+  </div>
+  <div id="colErrors" class="inline-err" style="margin-top:10px;"></div>
+</div>
+
+<!-- ── Go ── -->
+<div class="card" style="text-align:center;">
+  <button id="goBtn" disabled>GO</button>
+  <div id="progressArea">Processing… <span id="progressMsg"></span></div>
+</div>
+
+<!-- ── Summary ── -->
+<div class="card" id="summaryCard">
+  <h2>Summary</h2>
+  <hr />
+  <div class="summary-grid" id="summaryGrid"></div>
+</div>
+
+<!-- ── SF not in TB ── -->
+<div class="card result-section" id="sfNotInTbCard">
+  <h2>
+    <span>In Salesforce, not in Tableau</span>
+    <button class="dl-btn" id="dlSfNotInTb">↓ Download CSV</button>
+  </h2>
+  <hr />
+  <div id="sfNotInTbBody"></div>
+</div>
+
+<!-- ── TB not in SF ── -->
+<div class="card result-section" id="tbNotInSfCard">
+  <h2>
+    <span>In Tableau, not in Salesforce</span>
+    <button class="dl-btn" id="dlTbNotInSf">↓ Download CSV</button>
+  </h2>
+  <hr />
+  <div id="tbNotInSfBody"></div>
+</div>
+
+<!-- ── Last name mismatches ── -->
+<div class="card result-section" id="lastNameCard">
+  <h2>
+    <span>Last Name Mismatches</span>
+    <button class="dl-btn" id="dlLastName">↓ Download CSV</button>
+  </h2>
+  <hr />
+  <div id="lastNameBody"></div>
+</div>
+
+<!-- ── Random IDs ── -->
+<div class="card" id="randomSection">
+  <h2>
+    10 Random Contact IDs (Salesforce)
+    <button id="resampleBtn">⟳ Resample</button>
+  </h2>
+  <hr />
+  <textarea id="randomIds" readonly></textarea>
+</div>
+
+<script>
+/* ─────────────────────────────────────────────
+   SF Ed Cloud Report Checker — main thread JS
+   ───────────────────────────────────────────── */
+
+// ── State ──────────────────────────────────────
+const state = {
+  sfParsed: null,   // { headers: string[], rows: string[][] }
+  tbParsed: null,
+  results:  null,   // result payload from worker
+};
+
+// Pagination state per section
+const pagination = {
+  sfNotInTb: { page: 0, pageSize: 200 },
+  tbNotInSf: { page: 0, pageSize: 200 },
+  lastName:  { page: 0, pageSize: 200 },
+};
+
+// ── DOM refs ───────────────────────────────────
+const sfFileInput    = document.getElementById('sfFile');
+const tbFileInput    = document.getElementById('tbFile');
+const sfFileStatus   = document.getElementById('sfFileStatus');
+const tbFileStatus   = document.getElementById('tbFileStatus');
+const sfMatchColEl   = document.getElementById('sfMatchCol');
+const sfLastColEl    = document.getElementById('sfLastCol');
+const sfExportColEl  = document.getElementById('sfExportCol');
+const tbMatchColEl   = document.getElementById('tbMatchCol');
+const tbLastColEl    = document.getElementById('tbLastCol');
+const colErrors      = document.getElementById('colErrors');
+const goBtn          = document.getElementById('goBtn');
+const progressArea   = document.getElementById('progressArea');
+const progressMsg    = document.getElementById('progressMsg');
+const summaryCard    = document.getElementById('summaryCard');
+const summaryGrid    = document.getElementById('summaryGrid');
+const sfNotInTbCard  = document.getElementById('sfNotInTbCard');
+const tbNotInSfCard  = document.getElementById('tbNotInSfCard');
+const lastNameCard   = document.getElementById('lastNameCard');
+const randomSection  = document.getElementById('randomSection');
+
+// ── Utilities ──────────────────────────────────
+
+/**
+ * colLetterToIndex — convert a column letter (A, B, … AA, AB …) to a 0-based index.
+ * @param {string} letter
+ * @returns {number}
+ */
+function colLetterToIndex(letter) {
+  const upper = letter.trim().toUpperCase();
+  let index = 0;
+  for (let i = 0; i < upper.length; i++) {
+    index = index * 26 + (upper.charCodeAt(i) - 64);
+  }
+  return index - 1;
+}
+
+/**
+ * isValidColLetter — true if the string is one or more A-Z characters.
+ * @param {string} s
+ * @returns {boolean}
+ */
+function isValidColLetter(s) {
+  return /^[A-Za-z]+$/.test(s.trim());
+}
+
+/**
+ * downloadCsv — trigger a browser CSV download.
+ * @param {string[][]} rows     — 2D array (including header row)
+ * @param {string}     filename
+ */
+function downloadCsv(rows, filename) {
+  const csv = Papa.unparse(rows);
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href     = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+/**
+ * pickRandom — select up to n unique items from an array, in random order.
+ * @param {any[]} arr
+ * @param {number} n
+ * @returns {any[]}
+ */
+function pickRandom(arr, n) {
+  const copy = arr.slice();
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy.slice(0, Math.min(n, copy.length));
+}
+
+// ── File parsing ───────────────────────────────
+
+/**
+ * parseFile — use Papa Parse to parse a CSV File object.
+ * Returns { headers, rows } or throws on error/empty.
+ * @param {File} file
+ * @param {function(string): void} onProgress  — called with progress messages
+ * @returns {Promise<{headers: string[], rows: string[][]}>}
+ */
+function parseFile(file, onProgress) {
+  return new Promise((resolve, reject) => {
+    let headers = null;
+    const rows  = [];
+    let rowCount = 0;
+
+    Papa.parse(file, {
+      worker:     false,  // parsing in main thread; heavy math goes to our worker
+      skipEmptyLines: true,
+      step(result, parser) {
+        if (headers === null) {
+          headers = result.data.map(String);
+        } else {
+          rows.push(result.data.map(String));
+          rowCount++;
+          if (rowCount % 10000 === 0) {
+            onProgress(`${rowCount.toLocaleString()} rows loaded…`);
+          }
+        }
+      },
+      complete() {
+        if (!headers || headers.length === 0) {
+          reject(new Error('File appears to be empty.'));
+          return;
+        }
+        if (rows.length === 0) {
+          reject(new Error('File appears to be empty — no data rows found.'));
+          return;
+        }
+        resolve({ headers, rows });
+      },
+      error(err) {
+        reject(new Error('Failed to parse CSV: ' + err.message));
+      },
+    });
+  });
+}
+
+// ── Validation ─────────────────────────────────
+
+/**
+ * validateColumns — verify that all five column letters are valid and within bounds.
+ * Returns an array of error strings (empty = valid).
+ * @param {string[]} sfHeaders
+ * @param {string[]} tbHeaders
+ * @returns {string[]}
+ */
+function validateColumns(sfHeaders, tbHeaders) {
+  const errors = [];
+
+  const fields = [
+    { el: sfMatchColEl,  label: 'SF Match ID',    headers: sfHeaders,  name: 'Salesforce' },
+    { el: sfLastColEl,   label: 'SF Last Name',   headers: sfHeaders,  name: 'Salesforce' },
+    { el: sfExportColEl, label: 'SF Export ID',   headers: sfHeaders,  name: 'Salesforce' },
+    { el: tbMatchColEl,  label: 'TB Match ID',    headers: tbHeaders,  name: 'Tableau'    },
+    { el: tbLastColEl,   label: 'TB Last Name',   headers: tbHeaders,  name: 'Tableau'    },
+  ];
+
+  for (const f of fields) {
+    const val = f.el.value.trim();
+    if (!isValidColLetter(val)) {
+      errors.push(`"${f.label}": "${val}" is not a valid column letter.`);
+      continue;
+    }
+    const idx = colLetterToIndex(val);
+    if (idx >= f.headers.length) {
+      errors.push(
+        `Column ${val.toUpperCase()} not found in ${f.name} file. ` +
+        `That file has ${f.headers.length} column(s) (A–${indexToColLetter(f.headers.length - 1)}).`
+      );
+    }
+  }
+
+  return errors;
+}
+
+/**
+ * indexToColLetter — inverse of colLetterToIndex; used in error messages.
+ * @param {number} index — 0-based
+ * @returns {string}
+ */
+function indexToColLetter(index) {
+  let letter = '';
+  let n = index + 1;
+  while (n > 0) {
+    const rem = (n - 1) % 26;
+    letter = String.fromCharCode(65 + rem) + letter;
+    n = Math.floor((n - 1) / 26);
+  }
+  return letter;
+}
+
+// ── UI update helpers ──────────────────────────
+
+/** refreshGoButton — enable GO only when both files are loaded and all columns filled. */
+function refreshGoButton() {
+  const allCols = [sfMatchColEl, sfLastColEl, sfExportColEl, tbMatchColEl, tbLastColEl]
+    .every(el => isValidColLetter(el.value));
+  goBtn.disabled = !(state.sfParsed && state.tbParsed && allCols);
+}
+
+/**
+ * renderTable — build a <table> element from a headers array and rows array.
+ * @param {string[]}   headers
+ * @param {string[][]} rows
+ * @returns {HTMLTableElement}
+ */
+function renderTable(headers, rows) {
+  const table = document.createElement('table');
+  const thead = table.createTHead();
+  const hRow  = thead.insertRow();
+  headers.forEach(h => {
+    const th = document.createElement('th');
+    th.textContent = h;
+    hRow.appendChild(th);
+  });
+  const tbody = table.createTBody();
+  rows.forEach(r => {
+    const tr = tbody.insertRow();
+    r.forEach(cell => {
+      const td = tr.insertCell();
+      td.textContent = cell;
+      td.title = cell; // full value on hover
+    });
+  });
+  return table;
+}
+
+/**
+ * renderSection — populate a result section container with a table (paginated if needed)
+ * or a "✓ All rows matched" message.
+ *
+ * @param {HTMLElement}  container  — element to render into
+ * @param {string[]}     headers
+ * @param {string[][]}   allRows
+ * @param {Object}       pagState   — { page, pageSize } (mutated in place)
+ */
+function renderSection(container, headers, allRows, pagState) {
+  container.innerHTML = '';
+
+  if (allRows.length === 0) {
+    const ok = document.createElement('p');
+    ok.className = 'all-matched';
+    ok.textContent = '✓ All rows matched';
+    container.appendChild(ok);
+    return;
+  }
+
+  const { pageSize } = pagState;
+  const totalPages   = Math.ceil(allRows.length / pageSize);
+
+  function renderPage() {
+    container.innerHTML = '';
+    const start   = pagState.page * pageSize;
+    const pageRows = allRows.slice(start, start + pageSize);
+
+    const wrapper = document.createElement('div');
+    wrapper.className = 'table-wrapper';
+    wrapper.appendChild(renderTable(headers, pageRows));
+    container.appendChild(wrapper);
+
+    if (totalPages > 1) {
+      const pag = document.createElement('div');
+      pag.className = 'pagination';
+
+      const prevBtn = document.createElement('button');
+      prevBtn.textContent = '← Prev';
+      prevBtn.disabled    = pagState.page === 0;
+      prevBtn.onclick     = () => { pagState.page--; renderPage(); };
+
+      const info = document.createElement('span');
+      info.textContent = `Page ${pagState.page + 1} of ${totalPages} (${allRows.length.toLocaleString()} rows)`;
+
+      const nextBtn = document.createElement('button');
+      nextBtn.textContent = 'Next →';
+      nextBtn.disabled    = pagState.page >= totalPages - 1;
+      nextBtn.onclick     = () => { pagState.page++; renderPage(); };
+
+      pag.appendChild(prevBtn);
+      pag.appendChild(info);
+      pag.appendChild(nextBtn);
+      container.appendChild(pag);
+    }
+  }
+
+  pagState.page = 0;
+  renderPage();
+}
+
+// ── Results rendering ──────────────────────────
+
+/** showResults — take the worker payload and render all sections. */
+function showResults(res, sfHeaders, tbHeaders) {
+  state.results = res;
+
+  // Summary banner
+  summaryCard.style.display = 'block';
+  summaryGrid.innerHTML = '';
+
+  const stats = [
+    { label: 'Salesforce rows',           value: res.sfTotal,                     warn: false },
+    { label: 'Tableau rows',              value: res.tbTotal,                     warn: false },
+    { label: 'SF not in Tableau',         value: res.sfNotInTb.length,            warn: res.sfNotInTb.length > 0 },
+    { label: 'Tableau not in SF',         value: res.tbNotInSf.length,            warn: res.tbNotInSf.length > 0 },
+    { label: 'Last name mismatches',      value: res.lastNameMismatches.length,   warn: res.lastNameMismatches.length > 0 },
+  ];
+
+  stats.forEach(s => {
+    const box = document.createElement('div');
+    box.className = 'stat-box' + (s.warn ? ' warn' : '');
+    box.innerHTML =
+      `<div class="stat-label">${s.label}</div>` +
+      `<div class="stat-value">${s.value.toLocaleString()}</div>`;
+    summaryGrid.appendChild(box);
+  });
+
+  // SF not in TB
+  sfNotInTbCard.style.display = 'block';
+  pagination.sfNotInTb.page = 0;
+  renderSection(
+    document.getElementById('sfNotInTbBody'),
+    sfHeaders,
+    res.sfNotInTb,
+    pagination.sfNotInTb
+  );
+
+  // TB not in SF
+  tbNotInSfCard.style.display = 'block';
+  pagination.tbNotInSf.page = 0;
+  renderSection(
+    document.getElementById('tbNotInSfBody'),
+    tbHeaders,
+    res.tbNotInSf,
+    pagination.tbNotInSf
+  );
+
+  // Last name mismatches
+  lastNameCard.style.display = 'block';
+  pagination.lastName.page = 0;
+  const mmHeaders = ['Match ID', 'Salesforce Last Name', 'Tableau Last Name'];
+  const mmRows    = res.lastNameMismatches.map(m => [m.id, m.sfName, m.tbName]);
+  renderSection(
+    document.getElementById('lastNameBody'),
+    mmHeaders,
+    mmRows,
+    pagination.lastName
+  );
+
+  // Random IDs
+  randomSection.style.display = 'block';
+  renderRandomIds();
+
+  // Scroll to summary
+  summaryCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+/** renderRandomIds — pick 10 from stored Export IDs and display them. */
+function renderRandomIds() {
+  const ids     = state.results.sfExportIds;
+  const sample  = pickRandom(ids, 10);
+  document.getElementById('randomIds').value = sample.join('\n');
+}
+
+// ── Download handlers ──────────────────────────
+
+document.getElementById('dlSfNotInTb').addEventListener('click', () => {
+  if (!state.results) return;
+  const rows = [state.sfParsed.headers, ...state.results.sfNotInTb];
+  downloadCsv(rows, 'sf_not_in_tableau.csv');
+});
+
+document.getElementById('dlTbNotInSf').addEventListener('click', () => {
+  if (!state.results) return;
+  const rows = [state.tbParsed.headers, ...state.results.tbNotInSf];
+  downloadCsv(rows, 'tableau_not_in_sf.csv');
+});
+
+document.getElementById('dlLastName').addEventListener('click', () => {
+  if (!state.results) return;
+  const headers = ['Match ID', 'Salesforce Last Name', 'Tableau Last Name'];
+  const rows    = state.results.lastNameMismatches.map(m => [m.id, m.sfName, m.tbName]);
+  downloadCsv([headers, ...rows], 'last_name_mismatches.csv');
+});
+
+document.getElementById('resampleBtn').addEventListener('click', renderRandomIds);
+
+// ── File input handlers ────────────────────────
+
+/**
+ * handleFileInput — validate file type, parse, update state.
+ * @param {'sf'|'tb'} which
+ * @param {File}      file
+ */
+async function handleFileInput(which, file) {
+  const statusEl = which === 'sf' ? sfFileStatus : tbFileStatus;
+
+  if (!file.name.toLowerCase().endsWith('.csv')) {
+    statusEl.className  = 'file-status err';
+    statusEl.textContent = 'Please upload a CSV file.';
+    if (which === 'sf') state.sfParsed = null;
+    else                state.tbParsed = null;
+    refreshGoButton();
+    return;
+  }
+
+  statusEl.className  = 'file-status';
+  statusEl.textContent = 'Parsing…';
+
+  try {
+    const parsed = await parseFile(file, msg => {
+      statusEl.textContent = msg;
+    });
+    statusEl.className  = 'file-status ok';
+    statusEl.textContent = `✓ ${parsed.rows.length.toLocaleString()} rows, ${parsed.headers.length} columns`;
+    if (which === 'sf') state.sfParsed = parsed;
+    else                state.tbParsed = parsed;
+  } catch (err) {
+    statusEl.className  = 'file-status err';
+    statusEl.textContent = err.message;
+    if (which === 'sf') state.sfParsed = null;
+    else                state.tbParsed = null;
+  }
+
+  refreshGoButton();
+}
+
+sfFileInput.addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (file) handleFileInput('sf', file);
+});
+
+tbFileInput.addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (file) handleFileInput('tb', file);
+});
+
+// Column inputs: refresh GO button on every keystroke
+[sfMatchColEl, sfLastColEl, sfExportColEl, tbMatchColEl, tbLastColEl].forEach(el => {
+  el.addEventListener('input', refreshGoButton);
+});
+
+// ── GO handler ─────────────────────────────────
+
+goBtn.addEventListener('click', async () => {
+  colErrors.textContent = '';
+  const { sfParsed, tbParsed } = state;
+
+  // Column validation
+  const errs = validateColumns(sfParsed.headers, tbParsed.headers);
+  if (errs.length) {
+    colErrors.innerHTML = errs.map(e => `• ${e}`).join('<br>');
+    return;
+  }
+
+  const sfMatchCol  = colLetterToIndex(sfMatchColEl.value);
+  const sfLastCol   = colLetterToIndex(sfLastColEl.value);
+  const sfExportCol = colLetterToIndex(sfExportColEl.value);
+  const tbMatchCol  = colLetterToIndex(tbMatchColEl.value);
+  const tbLastCol   = colLetterToIndex(tbLastColEl.value);
+
+  // Hide previous results
+  summaryCard.style.display    = 'none';
+  sfNotInTbCard.style.display  = 'none';
+  tbNotInSfCard.style.display  = 'none';
+  lastNameCard.style.display   = 'none';
+  randomSection.style.display  = 'none';
+
+  // Show progress
+  goBtn.disabled           = true;
+  progressArea.style.display = 'block';
+  progressMsg.textContent    = 'Starting…';
+
+  try {
+    const result = await runWorker({
+      sfRows:      sfParsed.rows,
+      sfHeaders:   sfParsed.headers,
+      tbRows:      tbParsed.rows,
+      tbHeaders:   tbParsed.headers,
+      sfMatchCol,
+      sfLastCol,
+      sfExportCol,
+      tbMatchCol,
+      tbLastCol,
+    }, msg => { progressMsg.textContent = msg; });
+
+    progressArea.style.display = 'none';
+    showResults(result, sfParsed.headers, tbParsed.headers);
+  } catch (err) {
+    progressArea.style.display = 'none';
+    colErrors.textContent = '⚠ ' + err.message;
+    if (err.message.toLowerCase().includes('memory') || err.message.toLowerCase().includes('oom')) {
+      colErrors.textContent =
+        'File may be too large for your browser. Try splitting it into smaller files.';
+    }
+  }
+
+  goBtn.disabled = false;
+});
+
+// ── Web Worker runner ──────────────────────────
+
+/**
+ * runWorker — post data to worker.js and resolve with the result.
+ * Falls back to running the matching synchronously if Workers are unavailable.
+ *
+ * @param {Object}   payload    — message sent to the worker
+ * @param {function} onProgress — called with status strings
+ * @returns {Promise<Object>}
+ */
+function runWorker(payload, onProgress) {
+  return new Promise((resolve, reject) => {
+    let worker;
+    try {
+      worker = new Worker('worker.js');
+    } catch (_) {
+      // Worker unavailable (e.g., file:// protocol) — fall back to inline
+      onProgress('Running inline (no Worker available)…');
+      try {
+        const res = inlineFallback(payload);
+        resolve(res);
+      } catch (err) {
+        reject(err);
+      }
+      return;
+    }
+
+    onProgress('Worker started…');
+
+    worker.onmessage = e => {
+      worker.terminate();
+      if (e.data.type === 'error') {
+        reject(new Error(e.data.error));
+      } else {
+        resolve(e.data);
+      }
+    };
+
+    worker.onerror = e => {
+      worker.terminate();
+      reject(new Error('Worker error: ' + e.message));
+    };
+
+    worker.postMessage(payload);
+  });
+}
+
+// ── Inline fallback (mirrors worker.js logic) ──
+
+/**
+ * inlineFallback — runs the same matching logic as worker.js but on the main thread.
+ * Used when Workers are unavailable (e.g., opening index.html directly from disk).
+ * @param {Object} p — same payload as sent to the worker
+ * @returns {Object} — same structure as the worker result
+ */
+function inlineFallback(p) {
+  const sfMap = new Map();
+  for (const row of p.sfRows) {
+    const id = (row[p.sfMatchCol] ?? '').trim();
+    if (id === '') continue;
+    sfMap.set(id, {
+      row,
+      lastName: (row[p.sfLastCol] ?? '').trim(),
+      exportId: (row[p.sfExportCol] ?? '').trim(),
+    });
+  }
+
+  const tbMap = new Map();
+  for (const row of p.tbRows) {
+    const id = (row[p.tbMatchCol] ?? '').trim();
+    if (id === '') continue;
+    tbMap.set(id, {
+      row,
+      lastName: (row[p.tbLastCol] ?? '').trim(),
+    });
+  }
+
+  const sfNotInTb = [];
+  const tbNotInSf = [];
+  const lastNameMismatches = [];
+
+  for (const [id, sfEntry] of sfMap) {
+    if (!tbMap.has(id)) {
+      sfNotInTb.push(sfEntry.row);
+    } else {
+      const tbEntry = tbMap.get(id);
+      if (sfEntry.lastName.toLowerCase() !== tbEntry.lastName.toLowerCase()) {
+        lastNameMismatches.push({ id, sfName: sfEntry.lastName, tbName: tbEntry.lastName });
+      }
+    }
+  }
+
+  for (const [id] of tbMap) {
+    if (!sfMap.has(id)) tbNotInSf.push(tbMap.get(id).row);
+  }
+
+  const sfExportIds = p.sfRows
+    .map(r => (r[p.sfExportCol] ?? '').trim())
+    .filter(Boolean);
+
+  return {
+    sfTotal: p.sfRows.length,
+    tbTotal: p.tbRows.length,
+    sfNotInTb,
+    tbNotInSf,
+    lastNameMismatches,
+    sfExportIds,
+  };
+}
+</script>
+</body>
+</html>
